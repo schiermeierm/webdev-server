@@ -1,27 +1,42 @@
 import { v4 as uuidv4 } from "uuid";
+import model from "./model";
 
-// The arrays live on the shared db object so every DAO sees the same data.
-export default function UsersDao(db) {
-  const findAllUsers = () => db.users;
-  const findUserById = (userId) => db.users.find((user) => user._id === userId);
-  const findUserByUsername = (username) =>
-    db.users.find((user) => user.username === username);
-  const findUserByCredentials = (username, password) =>
-    db.users.find((user) => user.username === username && user.password === password);
-  const createUser = (user) => {
-    const newUser = { ...user, _id: uuidv4() };
-    db.users = [...db.users, newUser];
-    return newUser;
+// Escape user input before building a RegExp so "?name=a.b" matches literally.
+const escapeRegex = (text: string) => text.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+
+export default function UsersDao() {
+  const createUser = async (user) => {
+    const created = await model.create({ ...user, _id: uuidv4() });
+    const { password, ...rest } = created.toObject();
+    return rest;
   };
-  const updateUser = (userId, user) =>
-    (db.users = db.users.map((u) => (u._id === userId ? { ...u, ...user } : u)));
-  const deleteUser = (userId) => (db.users = db.users.filter((u) => u._id !== userId));
+  const findAllUsers = () => model.find();
+  const findUserById = (userId) => model.findById(userId);
+  const findUserByUsername = (username) => model.findOne({ username });
+  const findUserByCredentials = async (username, password) => {
+    const user = await model.findOne({ username }).select("+password");
+    if (!user || user.password !== password) return null;
+    const { password: _, ...rest } = user.toObject();
+    return rest;
+  };
+  const findUsersByRole = (role) => model.find({ role });
+  const findUsersByPartialName = (partialName) => {
+    const regex = new RegExp(escapeRegex(partialName), "i");
+    return model.find({ $or: [{ firstName: { $regex: regex } }, { lastName: { $regex: regex } }] });
+  };
+  const updateUser = (userId, user) => {
+    const { _id, ...updates } = user;
+    return model.updateOne({ _id: userId }, { $set: updates });
+  };
+  const deleteUser = (userId) => model.deleteOne({ _id: userId });
   return {
+    createUser,
     findAllUsers,
     findUserById,
     findUserByUsername,
     findUserByCredentials,
-    createUser,
+    findUsersByRole,
+    findUsersByPartialName,
     updateUser,
     deleteUser,
   };

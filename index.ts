@@ -2,19 +2,31 @@ import "dotenv/config";
 import express from "express";
 import cors from "cors";
 import session from "express-session";
+import mongoose from "mongoose";
 import Hello from "./Hello";
 import Lab5 from "./Lab5/index";
-import db from "./Kambaz/Database";
+import Lab6 from "./Lab6/index";
+import seedDatabase from "./Kambaz/Database/seed";
 import UserRoutes from "./Kambaz/Users/routes";
 import CourseRoutes from "./Kambaz/Courses/routes";
 import ModuleRoutes from "./Kambaz/Modules/routes";
 import AssignmentRoutes from "./Kambaz/Assignments/routes";
 import EnrollmentRoutes from "./Kambaz/Enrollments/routes";
 
+const CONNECTION_STRING =
+  process.env.DATABASE_CONNECTION_STRING || "mongodb://127.0.0.1:27017/kambaz";
+mongoose
+  .connect(CONNECTION_STRING)
+  .then(async () => {
+    console.log(`Connected to MongoDB database "${mongoose.connection.name}"`);
+    await seedDatabase();
+  })
+  .catch((error) => console.error("MongoDB connection failed:", error.message));
+
 const app = express();
 
 // CLIENT_URL may list several origins separated by commas,
-// e.g. the Vercel a5 preview URL and http://localhost:3000.
+// e.g. the Vercel ch6 preview URL and http://localhost:3000.
 const allowedOrigins = (process.env.CLIENT_URL || "http://localhost:3000")
   .split(",")
   .map((origin) => origin.trim().replace(/\/$/, ""))
@@ -45,11 +57,12 @@ app.use(session(sessionOptions));
 app.use(express.json());
 
 Lab5(app);
-UserRoutes(app, db);
-CourseRoutes(app, db);
-ModuleRoutes(app, db);
-AssignmentRoutes(app, db);
-EnrollmentRoutes(app, db);
+Lab6(app);
+UserRoutes(app);
+CourseRoutes(app);
+ModuleRoutes(app);
+AssignmentRoutes(app);
+EnrollmentRoutes(app);
 Hello(app);
 
 app.listen(process.env.PORT || 4000);

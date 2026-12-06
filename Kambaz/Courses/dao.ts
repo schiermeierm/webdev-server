@@ -1,32 +1,37 @@
 import { v4 as uuidv4 } from "uuid";
+import model from "./model";
+import ModuleModel from "../Modules/model";
+import AssignmentModel from "../Assignments/model";
+import EnrollmentsDao from "../Enrollments/dao";
 
-export default function CoursesDao(db) {
-  function findAllCourses() {
-    return db.courses;
-  }
-  function findCoursesForEnrolledUser(userId) {
-    const { courses, enrollments } = db;
-    return courses.filter((course) =>
-      enrollments.some(
-        (enrollment) => enrollment.user === userId && enrollment.course === course._id,
-      ),
-    );
-  }
-  function createCourse(course) {
-    const newCourse = { ...course, _id: uuidv4() };
-    db.courses = [...db.courses, newCourse];
-    return newCourse;
-  }
-  function deleteCourse(courseId) {
-    const { courses, enrollments } = db;
-    db.courses = courses.filter((course) => course._id !== courseId);
-    db.enrollments = enrollments.filter((enrollment) => enrollment.course !== courseId);
-  }
-  function updateCourse(courseId, courseUpdates) {
-    const course = db.courses.find((course) => course._id === courseId);
-    if (!course) return null;
-    Object.assign(course, courseUpdates);
-    return course;
-  }
-  return { findAllCourses, findCoursesForEnrolledUser, createCourse, deleteCourse, updateCourse };
+export default function CoursesDao() {
+  const enrollmentsDao = EnrollmentsDao();
+  const findAllCourses = () => model.find();
+  const findCourseById = (courseId) => model.findById(courseId);
+  const findCoursesForEnrolledUser = async (userId) => {
+    const courseIds = await enrollmentsDao.findCourseIdsForUser(userId);
+    return model.find({ _id: { $in: courseIds } });
+  };
+  const createCourse = (course) => {
+    const { _id, ...rest } = course;
+    return model.create({ ...rest, _id: uuidv4() });
+  };
+  const updateCourse = async (courseId, courseUpdates) => {
+    const { _id, ...updates } = courseUpdates;
+    return model.findByIdAndUpdate(courseId, { $set: updates }, { returnDocument: "after" });
+  };
+  const deleteCourse = async (courseId) => {
+    await enrollmentsDao.unenrollAllUsersFromCourse(courseId);
+    await ModuleModel.deleteMany({ course: courseId });
+    await AssignmentModel.deleteMany({ course: courseId });
+    return model.deleteOne({ _id: courseId });
+  };
+  return {
+    findAllCourses,
+    findCourseById,
+    findCoursesForEnrolledUser,
+    createCourse,
+    updateCourse,
+    deleteCourse,
+  };
 }
