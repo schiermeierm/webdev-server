@@ -11,3 +11,9 @@ Environment variables (`.env` locally, Render dashboard in production):
 On startup, any empty collection (courses, modules, assignments, users, enrollments) is seeded from `Kambaz/Database/*.json`; collections that already hold data are never touched.
 
 `GET /lab6/status` reports whether Mongoose is connected.
+
+## Final project: Kambaz Quizzes
+
+`Kambaz/Quizzes` (quizzes with embedded questions, server-side grading) and `Kambaz/Attempts` (one document per submitted attempt).
+Faculty/TA/Admin sessions may create, edit, publish, preview and delete quizzes; students see only published quizzes without the answer key and may submit attempts within the quiz dates and attempt limit.
+See the client repository's `DESIGN.md` for the data model, API table and user guide.

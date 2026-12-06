@@ -2,6 +2,8 @@ import { v4 as uuidv4 } from "uuid";
 import model from "./model";
 import ModuleModel from "../Modules/model";
 import AssignmentModel from "../Assignments/model";
+import QuizModel from "../Quizzes/model";
+import AttemptModel from "../Attempts/model";
 import EnrollmentsDao from "../Enrollments/dao";
 
 export default function CoursesDao() {
@@ -24,6 +26,8 @@ export default function CoursesDao() {
     await enrollmentsDao.unenrollAllUsersFromCourse(courseId);
     await ModuleModel.deleteMany({ course: courseId });
     await AssignmentModel.deleteMany({ course: courseId });
+    await QuizModel.deleteMany({ course: courseId });
+    await AttemptModel.deleteMany({ course: courseId });
     return model.deleteOne({ _id: courseId });
   };
   return {
