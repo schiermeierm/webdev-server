@@ -1,5 +1,6 @@
 import QuizzesDao from "./dao";
 import AttemptsDao from "../Attempts/dao";
+import UserModel from "../Users/model";
 import { answerKey, grade, totalPoints, withoutAnswerKey } from "./grading";
 
 const EDITOR_ROLES = ["FACULTY", "ADMIN", "TA"];
@@ -170,6 +171,42 @@ export default function QuizRoutes(app) {
     });
   };
 
+  // Faculty view: one row per student who took the quiz, with their last attempt.
+  const findResultsForQuiz = async (req, res) => {
+    const all = await attempts.findAttemptsForQuiz(req.params.quizId);
+    const byUser = new Map();
+    for (const attempt of all) {
+      const row = byUser.get(attempt.user) ?? { attemptsUsed: 0, latest: null };
+      row.attemptsUsed += 1;
+      row.latest = attempt; // sorted by attemptNumber, so the last one wins
+      byUser.set(attempt.user, row);
+    }
+    const users = await UserModel.find({ _id: { $in: [...byUser.keys()] } })
+      .select("firstName lastName username")
+      .lean();
+    const results = [...byUser.entries()].map(([userId, { attemptsUsed, latest }]) => {
+      const user = users.find((u) => u._id === userId);
+      return {
+        user: {
+          _id: userId,
+          username: user?.username ?? "(deleted user)",
+          firstName: user?.firstName ?? "",
+          lastName: user?.lastName ?? "",
+        },
+        attemptsUsed,
+        score: latest.score,
+        totalPoints: latest.totalPoints,
+        submittedAt: latest.submittedAt,
+      };
+    });
+    results.sort((a, b) =>
+      `${a.user.lastName} ${a.user.firstName} ${a.user.username}`.localeCompare(
+        `${b.user.lastName} ${b.user.firstName} ${b.user.username}`,
+      ),
+    );
+    res.json(results);
+  };
+
   // The signed-in user's last attempt on each quiz of a course, for the Quiz List.
   const findMyLatestAttemptsForCourse = async (req, res) => {
     const user = currentUserOf(req);
@@ -198,6 +235,7 @@ export default function QuizRoutes(app) {
   app.post("/api/quizzes/:quizId/access", requireUser, checkAccessCode);
   app.post("/api/quizzes/:quizId/attempts", requireUser, submitAttempt);
   app.get("/api/quizzes/:quizId/attempts/current", requireUser, findMyAttemptsForQuiz);
+  app.get("/api/quizzes/:quizId/results", requireEditor, findResultsForQuiz);
 }
 
 export { totalPoints };
